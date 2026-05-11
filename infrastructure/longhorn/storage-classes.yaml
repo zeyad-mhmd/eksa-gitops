@@ -1,0 +1,43 @@
+# Custom StorageClass tiers on top of the default `longhorn` SC.
+#
+# Use these for workloads with specific durability or performance needs:
+#
+#   - longhorn-fast        : 1 replica, no redundancy   (caches, ephemeral builds)
+#   - longhorn-durable     : 3 replicas, never delete   (databases, irreplaceable data)
+#
+# Default `longhorn` SC (3 replicas, Delete policy) is created by the Helm chart.
+
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-fast
+  annotations:
+    storageclass.kubernetes.io/description: "Single-replica, fast. No data redundancy."
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1"
+  staleReplicaTimeout: "30"
+  fsType: ext4
+  dataLocality: best-effort           # replica co-located with pod when possible
+  unmapMarkSnapChainRemoved: "ignored"
+
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-durable
+  annotations:
+    storageclass.kubernetes.io/description: "3-replica, retain on delete. For irreplaceable data."
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain                  # PV survives PVC deletion — manual cleanup required
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "3"
+  staleReplicaTimeout: "2880"          # 48 hours before considering a replica lost
+  fsType: ext4
+  unmapMarkSnapChainRemoved: "ignored"

@@ -1,0 +1,85 @@
+# ArgoCD Helm values for the lab.
+# Applied during one-time bootstrap by scripts/02-install-argocd.sh.
+#
+# After ArgoCD is up and managing itself via the root Application,
+# changes to ArgoCD's own config flow through git like everything else.
+
+global:
+  domain: argocd.local
+
+configs:
+  params:
+    # Allow insecure access for port-forward / NodePort.
+    # Set to false once you wire ingress-nginx + cert-manager.
+    server.insecure: true
+  cm:
+    # Allow Helm charts from these repos without explicit Repository declaration.
+    helm.repositories: |
+      - url: https://charts.longhorn.io
+        name: longhorn
+      - url: https://charts.jetstack.io
+        name: jetstack
+      - url: https://kubernetes.github.io/ingress-nginx
+        name: ingress-nginx
+      - url: https://prometheus-community.github.io/helm-charts
+        name: prometheus-community
+    # 3-minute resync interval (default is 3 minutes — explicit for clarity).
+    timeout.reconciliation: 180s
+
+server:
+  # ClusterIP for now — access via:
+  #   kubectl port-forward svc/argocd-server -n argocd 8080:443
+  # Switch to ingress once cert-manager + ingress-nginx are deployed.
+  service:
+    type: ClusterIP
+
+  # Run on worker nodes to keep CP nodes free for etcd/api.
+  nodeSelector:
+    node-type: worker
+
+controller:
+  # Application Controller does the heavy reconciliation work.
+  nodeSelector:
+    node-type: worker
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+repoServer:
+  # Repo Server fetches manifests from git, renders Helm, etc.
+  nodeSelector:
+    node-type: worker
+  replicas: 2     # tolerate one going down
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+applicationSet:
+  # ApplicationSet is required for the directory-based App-of-Apps pattern.
+  enabled: true
+  replicas: 1
+  nodeSelector:
+    node-type: worker
+
+notifications:
+  # Disabled for now. Enable when you wire Slack/Discord webhooks.
+  enabled: false
+
+dex:
+  # Disabled — no SSO yet. Use admin password from the initial-admin secret.
+  enabled: false
+
+redis:
+  enabled: true
+  nodeSelector:
+    node-type: worker
+
+# Disable Redis HA to keep resource usage low.
+redis-ha:
+  enabled: false

@@ -1,0 +1,84 @@
+# Root App-of-Apps — the only manifest you ever apply manually.
+#
+# Two ApplicationSets, each watching a directory in THIS repo.
+# Anything matching */ under infrastructure/ or workloads/ becomes a
+# managed Application automatically.
+#
+# IMPORTANT: replace REPO_URL_PLACEHOLDER below with your actual repo URL.
+# The scripts/00-init.sh script does this for you.
+
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: infrastructure-apps
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - git:
+        repoURL: REPO_URL_PLACEHOLDER
+        revision: main
+        directories:
+          - path: infrastructure/*
+  template:
+    metadata:
+      name: '{{ .path.basename }}'
+      labels:
+        managed-by: argocd
+        layer: infrastructure
+    spec:
+      project: infrastructure
+      source:
+        repoURL: REPO_URL_PLACEHOLDER
+        targetRevision: main
+        path: '{{ .path.path }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .path.basename }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - ApplyOutOfSyncOnly=true
+
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: workload-apps
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - git:
+        repoURL: REPO_URL_PLACEHOLDER
+        revision: main
+        directories:
+          - path: workloads/*
+  template:
+    metadata:
+      name: '{{ .path.basename }}'
+      labels:
+        managed-by: argocd
+        layer: workload
+    spec:
+      project: workloads
+      source:
+        repoURL: REPO_URL_PLACEHOLDER
+        targetRevision: main
+        path: '{{ .path.path }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .path.basename }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - ApplyOutOfSyncOnly=true

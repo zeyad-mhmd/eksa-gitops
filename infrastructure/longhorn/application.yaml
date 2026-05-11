@@ -1,0 +1,117 @@
+# Longhorn — distributed block storage for Kubernetes.
+#
+# Provides ReadWriteOnce persistent volumes backed by the 50 GB raw disks
+# attached to each worker node (150 GB total, 3-way replicated).
+#
+# Reconciled by the `infrastructure` ArgoCD project.
+
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: longhorn
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: infrastructure
+
+  source:
+    repoURL: https://charts.longhorn.io
+    chart: longhorn
+    targetRevision: 1.7.2          # bump this to upgrade Longhorn
+    helm:
+      releaseName: longhorn
+      # Inline values — keeps everything visible in one file.
+      # For larger apps, split into a separate values.yaml and use multi-source.
+      values: |
+        defaultSettings:
+          # 3 replicas = full HA across all 3 workers
+          defaultReplicaCount: 3
+
+          # Where Longhorn writes data on each node.
+          # Worker /dev/vdb (50 GB) is mounted here by scripts/01-prep-worker-disks.sh
+          defaultDataPath: /var/lib/longhorn
+
+          # Leave 10% headroom — Longhorn refuses to schedule when disk pressure hits
+          storageReservedPercentageForDefaultDisk: 10
+
+          # Don't overprovision in a homelab. Production can go up to 200%.
+          storageOverProvisioningPercentage: 100
+
+          # Allow snapshots and backups via the UI (configure target later)
+          backupTarget: ""
+          backupTargetCredentialSecret: ""
+
+          # Auto-cleanup of orphaned replica data after node failure
+          replicaAutoBalance: best-effort
+
+          # Don't delete the last replica if a node is unreachable —
+          # gives you time to investigate before data risk
+          nodeDownPodDeletionPolicy: delete-statefulset-pod
+
+        persistence:
+          # Make `longhorn` the default StorageClass
+          defaultClass: true
+          defaultClassReplicaCount: 3
+          reclaimPolicy: Delete
+          defaultFsType: ext4
+
+        # Schedule Longhorn manager + drivers only on workers
+        longhornManager:
+          nodeSelector:
+            node-type: worker
+          tolerations: []
+
+        longhornDriver:
+          nodeSelector:
+            node-type: worker
+
+        longhornUI:
+          replicas: 1
+          nodeSelector:
+            node-type: worker
+
+        service:
+          ui:
+            type: ClusterIP
+          manager:
+            type: ClusterIP
+
+        preUpgradeChecker:
+          jobEnabled: true
+          upgradeVersionCheck: true
+
+        csi:
+          kubeletRootDir: /var/lib/kubelet
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: longhorn-system
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - Replace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+
+  # Don't trigger out-of-sync alerts for fields Longhorn mutates itself
+  ignoreDifferences:
+    - group: apps
+      kind: DaemonSet
+      jsonPointers:
+        - /spec/template/spec/containers/0/resources
+    - group: ""
+      kind: Secret
+      name: longhorn-grpc-tls
+      jsonPointers:
+        - /data
