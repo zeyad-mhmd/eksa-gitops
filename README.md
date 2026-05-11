@@ -186,6 +186,6 @@ MIT — see [LICENSE](LICENSE).
 
 ## See Also
 
-- **[eksa-proxmox-lab](https://github.com/YOUR_USERNAME/eksa-proxmox-lab)** — the infrastructure repo that builds the cluster this runs on
+- **[eksa-proxmox-lab](https://github.com/zeyad-mhmd/eksa-proxmox-lab)** — the infrastructure repo that builds the cluster this runs on
 - [ArgoCD docs](https://argo-cd.readthedocs.io/)
 - [Longhorn docs](https://longhorn.io/docs/)

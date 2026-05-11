@@ -1,0 +1,29 @@
+# Local kubeconfig backups
+*.kubeconfig
+kubeconfig
+
+# Decrypted secrets (use Sealed Secrets or SOPS — never commit plaintext)
+*.secret.yaml
+secrets/
+
+# Local helm values overrides
+values.local.yaml
+*.local.yaml
+
+# Editor / OS junk
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~
+
+# Argo CD CLI cache
+.argocd/
+
+# Helm packaging artifacts
+charts/
+*.tgz
+
+# Backups
+*.bak
+*.orig
